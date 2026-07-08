@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#1e293b" />
+<title>Tango — Mobile</title>
+<style>
+  :root{
+    --cell:56px;
+    --gap:4px;
+    --bg:#1e293b;
+    --card:#283543;
+    --board:#c2cad6;
+    --tile:#eef1f5;
+    --tile-given:#dbe1e9;
+    --tile-empty:#d3d9e1;
+    --line:#3b4757;
+    --sign:calc(var(--cell) * 0.44);
+    --sun:#f5a300;
+    --moon:#4338ca;
+    --ink:#e8ecf3;
+    --muted:#93a0b2;
+    --bad:#ef4444;
+    --hint:#14b8a6;
+    --reason:#fde047;
+    --accent:#5b6b7f;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;}
+  body{
+    position:fixed;inset:0;overflow:hidden;
+    font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+    color:var(--ink);background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;
+    padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom);
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  }
+
+  header{width:100%;max-width:540px;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:6px;flex:0 0 auto;}
+  .title{font-size:16px;letter-spacing:4px;text-transform:uppercase;font-weight:700;color:var(--muted);}
+
+  .diff{display:flex;gap:5px;width:100%;max-width:420px;background:rgba(0,0,0,.25);padding:5px;border-radius:14px;}
+  .diff button{
+    flex:1;border:none;background:transparent;color:var(--muted);
+    padding:11px 4px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;
+    transition:background .05s linear;
+  }
+  .diff button.active{background:var(--accent);color:#fff;}
+
+  .stats{display:flex;gap:22px;align-items:baseline;}
+  .stat{display:flex;align-items:baseline;gap:6px;}
+  .stat .label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+  .stat .val{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;}
+
+  .stage{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%;gap:8px;min-height:0;}
+
+  .board{display:grid;justify-content:center;background:var(--board);padding:var(--gap);border-radius:10px;gap:0;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);position:relative;}
+
+  .tile{
+    width:var(--cell);height:var(--cell);
+    background:var(--tile);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;
+    position:relative;cursor:pointer;touch-action:manipulation;
+    transition:background .04s linear;
+  }
+  .tile.given{background:var(--tile-given);}
+  .tile.empty{background:var(--tile-empty);}
+  .tile.bad{background:#fca5a5;box-shadow:inset 0 0 0 3px var(--bad);}
+  .tile svg{width:72%;height:72%;display:block;}
+  .tile .ghost{opacity:.32;}
+  .tile.hint-target{box-shadow:inset 0 0 0 4px var(--hint);}
+  .tile.hint-reason{box-shadow:inset 0 0 0 4px var(--reason);}
+  .sun-fill{fill:var(--sun);}
+  .moon-fill{fill:var(--moon);}
+
+  .sign{display:flex;align-items:center;justify-content:center;position:relative;z-index:3;pointer-events:none;}
+  .sign .b{
+    width:var(--sign);height:var(--sign);border-radius:7px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    background:#0f172a;color:#fff;font-weight:900;line-height:1;
+    font-size:calc(var(--sign) * 0.66);
+    box-shadow:0 0 0 2px #eef1f5, 0 1px 2px rgba(0,0,0,.5);
+    font-family:'Arial Black',Arial,sans-serif;
+  }
+  .sign.bad .b{background:var(--bad);box-shadow:0 0 0 2px #fff;}
+  .sign.hint-sign .b{background:var(--hint);box-shadow:0 0 0 2px #fff;}
+
+  .msg{width:100%;max-width:460px;min-height:34px;display:flex;align-items:center;justify-content:center;
+    text-align:center;font-size:13px;color:var(--muted);padding:0 8px;line-height:1.3;}
+  .msg.hi{color:var(--hint);font-weight:600;}
+  .msg.err{color:var(--bad);font-weight:600;}
+
+  .controls{width:100%;max-width:460px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;flex:0 0 auto;padding-bottom:8px;}
+  .controls button{
+    border:none;background:#33414f;color:var(--ink);
+    padding:16px 4px;border-radius:14px;font-size:14px;font-weight:700;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:manipulation;
+    transition:background .05s linear;
+  }
+  .controls button:active{background:#3f505f;}
+  .controls button .ic{font-size:20px;line-height:1;}
+  .controls button.hintbtn{background:#0f766e;}
+  .controls button.hintbtn:active{background:#115e58;}
+  .controls button.newbtn{background:var(--accent);}
+  .controls button:disabled{opacity:.4;}
+
+  .overlay{position:fixed;inset:0;background:rgba(8,12,20,.82);display:none;align-items:center;justify-content:center;z-index:20;}
+  .overlay.show{display:flex;}
+  .modal{background:var(--card);border-radius:20px;padding:30px 34px;text-align:center;max-width:80%;}
+  .modal h2{margin:0 0 4px;font-size:26px;}
+  .modal p{color:var(--muted);margin:4px 0;}
+  .modal .big{font-size:44px;font-weight:800;margin:8px 0;font-variant-numeric:tabular-nums;}
+  .modal button{margin-top:14px;border:none;background:var(--accent);color:#fff;font-size:16px;font-weight:700;padding:14px 28px;border-radius:14px;}
+
+  .gen{position:fixed;inset:0;background:rgba(8,12,20,.6);display:none;align-items:center;justify-content:center;z-index:15;font-size:15px;color:var(--ink);}
+  .gen.show{display:flex;}
+</style>
+</head>
+<body>
+  <header>
+    <div class="title">Tango</div>
+    <div class="diff" id="diff">
+      <button data-d="easy">Easy</button>
+      <button data-d="medium" class="active">Medium</button>
+      <button data-d="hard">Hard</button>
+      <button data-d="extreme">Extreme</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="label">Time</span><span class="val" id="time">0:00</span></div>
+      <div class="stat"><span class="label">Best</span><span class="val" id="best">—</span></div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="board" id="board"></div>
+    <div class="msg" id="msg">Tap a tile: empty → ☀ → 🌙 → empty</div>
+  </div>
+
+  <div class="controls">
+    <button class="newbtn" id="new"><span class="ic">🎲</span>New</button>
+    <button id="undo"><span class="ic">↩</span>Undo</button>
+    <button class="hintbtn" id="hint"><span class="ic">💡</span>Hint</button>
+    <button id="clear"><span class="ic">✕</span>Clear</button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2>Solved! 🎉</h2>
+      <p id="wd"></p>
+      <div class="big" id="wt">0:00</div>
+      <p id="wb"></p>
+      <button id="again">Play Again</button>
+    </div>
+  </div>
+  <div class="gen" id="gen">Generating puzzle…</div>
+
+<script>
+/* ============================ icons ============================ */
+const SUN  = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" class="sun-fill"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24"><path class="moon-fill" d="M15.6 3.2A9 9 0 1 0 21 15.2 7 7 0 0 1 15.6 3.2Z"/></svg>';
+const sym = v => v===1 ? '☀' : '🌙';
+
+/* ============================ rules core ============================ */
+const N=6;
+const idx=(r,c)=>r*N+c;
+
+function valid(g,i,v,signs){
+  const r=(i/N)|0, c=i%N;
+  let rs=0,rm=0,cs=0,cm=0;
+  for(let k=0;k<N;k++){
+    const ri=r*N+k, ci=k*N+c;
+    const rv=ri===i?v:g[ri], cv=ci===i?v:g[ci];
+    if(rv===1)rs++; else if(rv===0)rm++;
+    if(cv===1)cs++; else if(cv===0)cm++;
+  }
+  if(rs>3||rm>3||cs>3||cm>3) return false;
+  for(let cc=0;cc<=N-3;cc++){
+    const a=(r*N+cc)===i?v:g[r*N+cc], b=(r*N+cc+1)===i?v:g[r*N+cc+1], d=(r*N+cc+2)===i?v:g[r*N+cc+2];
+    if(a!==-1&&a===b&&b===d) return false;
+  }
+  for(let rr=0;rr<=N-3;rr++){
+    const a=(rr*N+c)===i?v:g[rr*N+c], b=((rr+1)*N+c)===i?v:g[(rr+1)*N+c], d=((rr+2)*N+c)===i?v:g[(rr+2)*N+c];
+    if(a!==-1&&a===b&&b===d) return false;
+  }
+  const chk=[];
+  if(c>0)chk.push([i-1,'h-'+r+'-'+(c-1)]);
+  if(c<N-1)chk.push([i+1,'h-'+r+'-'+c]);
+  if(r>0)chk.push([i-N,'v-'+(r-1)+'-'+c]);
+  if(r<N-1)chk.push([i+N,'v-'+r+'-'+c]);
+  for(const [ni,key] of chk){
+    const s=signs[key]; if(!s) continue;
+    const nv=g[ni]; if(nv===-1) continue;
+    if(s==='='&&nv!==v) return false;
+    if(s==='x'&&nv===v) return false;
+  }
+  return true;
+}
+
+function generateSolution(){
+  const g=new Array(N*N).fill(-1);
+  (function dfs(i){
+    if(i===N*N) return true;
+    const order=Math.random()<0.5?[0,1]:[1,0];
+    for(const v of order){ if(valid(g,i,v,{})){ g[i]=v; if(dfs(i+1)) return true; g[i]=-1; } }
+    return false;
+  })(0);
+  return g;
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* ============================ logical deduction engine ============================
+   Every technique below is SOUND (it never guesses), so a fully-solved grid proves a
+   unique solution. Techniques are tried lowest-level first; the hardest technique a
+   puzzle *requires* becomes its difficulty grade. That is what keeps each tier
+   internally consistent — not the number of empty squares.
+     L1 direct   : sign-forced, avoid-three-in-a-row, row/col already has three
+     L2 line     : only one arrangement of a whole row/column fits
+     L3 cross    : row candidates ∩ column candidates leave one option
+     L4 contra   : one value provably leads to a contradiction
+==================================================================================== */
+function allLines(){ const a=[]; for(let n=0;n<N;n++)a.push(['r',n]); for(let n=0;n<N;n++)a.push(['c',n]); return a; }
+function lineName(t){ return t==='r'?'row':'column'; }
+
+function lineOf(g,signs,type,n){
+  const idxs=[],vals=[],rels=[];
+  if(type==='r'){ for(let c=0;c<N;c++) idxs.push(n*N+c); for(let c=0;c<N-1;c++) rels.push(signs['h-'+n+'-'+c]||null); }
+  else { for(let r=0;r<N;r++) idxs.push(r*N+n); for(let r=0;r<N-1;r++) rels.push(signs['v-'+r+'-'+n]||null); }
+  for(const ix of idxs) vals.push(g[ix]);
+  return {idxs,vals,rels};
+}
+// The 14 legal ways to fill a length-6 line (three of each, never three-in-a-row).
+const PATTERNS=(function(){
+  const out=[];
+  for(let m=0;m<64;m++){
+    const a=[m&1,(m>>1)&1,(m>>2)&1,(m>>3)&1,(m>>4)&1,(m>>5)&1];
+    if(a[0]+a[1]+a[2]+a[3]+a[4]+a[5]!==3) continue;
+    let bad=false; for(let k=0;k<N-2;k++) if(a[k]===a[k+1]&&a[k+1]===a[k+2]){bad=true;break;}
+    if(!bad) out.push(a);
+  }
+  return out;
+})();
+// Precomputed cell indices + sign keys for every row and column (built once).
+const LINES=(function(){
+  const arr=[];
+  for(let n=0;n<N;n++){ const idxs=[],rk=[]; for(let c=0;c<N;c++) idxs.push(n*N+c); for(let c=0;c<N-1;c++) rk.push('h-'+n+'-'+c); arr.push({type:'r',n,idxs,relKeys:rk}); }
+  for(let n=0;n<N;n++){ const idxs=[],rk=[]; for(let r=0;r<N;r++) idxs.push(r*N+n); for(let r=0;r<N-1;r++) rk.push('v-'+r+'-'+n); arr.push({type:'c',n,idxs,relKeys:rk}); }
+  return arr;
+})();
+function valsOf(g,L){ const v=new Array(N); for(let k=0;k<N;k++) v[k]=g[L.idxs[k]]; return v; }
+function relsOf(signs,L){ const r=new Array(N-1); for(let k=0;k<N-1;k++) r[k]=signs[L.relKeys[k]]||null; return r; }
+function enumLine(vals,rels){
+  const out=[];
+  outer: for(let p=0;p<PATTERNS.length;p++){
+    const a=PATTERNS[p];
+    for(let k=0;k<N;k++){ if(vals[k]!==-1&&vals[k]!==a[k]) continue outer; }
+    for(let k=0;k<N-1;k++){ const rl=rels[k]; if(rl){ if(rl==='='){ if(a[k]!==a[k+1]) continue outer; } else if(a[k]===a[k+1]) continue outer; } }
+    out.push(a);
+  }
+  return out;
+}
+function mk(cell,val,level,cells,signsArr,text){
+  return {cell,val,level,reasonCells:new Set(cells),reasonSigns:new Set(signsArr),text};
+}
+function setStr(s){ return [...s].map(sym).join(' or '); }
+
+function L1(g,signs){
+  for(const key in signs){
+    const p=key.split('-'), t=p[0], r=+p[1], c=+p[2];
+    const i = r*N+c, j = t==='h' ? r*N+c+1 : (r+1)*N+c;
+    const rel=signs[key];
+    if(g[i]!==-1&&g[j]===-1){ const v=rel==='='?g[i]:1-g[i]; return mk(j,v,1,[i],[key],'The '+(rel==='='?'=':'×')+' clue sets this from its neighbor.'); }
+    if(g[j]!==-1&&g[i]===-1){ const v=rel==='='?g[j]:1-g[j]; return mk(i,v,1,[j],[key],'The '+(rel==='='?'=':'×')+' clue sets this from its neighbor.'); }
+  }
+  for(const [type,n] of allLines()){
+    const L=lineOf(g,signs,type,n);
+    for(let k=0;k<N;k++){
+      if(k<N-1 && L.vals[k]!==-1 && L.vals[k]===L.vals[k+1]){
+        const v=1-L.vals[k];
+        if(k-1>=0 && L.vals[k-1]===-1) return mk(L.idxs[k-1],v,1,[L.idxs[k],L.idxs[k+1]],[],'Two '+sym(L.vals[k])+' together — the next tile must be '+sym(v)+'.');
+        if(k+2<N && L.vals[k+2]===-1) return mk(L.idxs[k+2],v,1,[L.idxs[k],L.idxs[k+1]],[],'Two '+sym(L.vals[k])+' together — the next tile must be '+sym(v)+'.');
+      }
+      if(k<N-2 && L.vals[k]!==-1 && L.vals[k]===L.vals[k+2] && L.vals[k+1]===-1){
+        const v=1-L.vals[k];
+        return mk(L.idxs[k+1],v,1,[L.idxs[k],L.idxs[k+2]],[],'Two '+sym(L.vals[k])+' with a gap — the middle must be '+sym(v)+'.');
+      }
+    }
+    let s=0,m=0; for(const v of L.vals){ if(v===1)s++; else if(v===0)m++; }
+    if(s===3&&m<3){ const reason=L.idxs.filter((_,q)=>L.vals[q]===1);
+      for(let q=0;q<N;q++) if(L.vals[q]===-1) return mk(L.idxs[q],0,1,reason,[],'This '+lineName(type)+' already has three ☀ — the rest are 🌙.'); }
+    if(m===3&&s<3){ const reason=L.idxs.filter((_,q)=>L.vals[q]===0);
+      for(let q=0;q<N;q++) if(L.vals[q]===-1) return mk(L.idxs[q],1,1,reason,[],'This '+lineName(type)+' already has three 🌙 — the rest are ☀.'); }
+  }
+  return null;
+}
+function L2(g,signs){
+  for(const [type,n] of allLines()){
+    const L=lineOf(g,signs,type,n);
+    const comps=enumLine(L.vals,L.rels);
+    if(comps.length===0) return null;
+    for(let k=0;k<N;k++){
+      if(L.vals[k]!==-1) continue;
+      let v0=false,v1=false;
+      for(const comp of comps){ if(comp[k]===0)v0=true; else v1=true; if(v0&&v1)break; }
+      if(v0!==v1){
+        const v=v0?0:1;
+        const reason=L.idxs.filter((_,q)=>L.vals[q]!==-1);
+        const rs=[];
+        if(type==='r'){ for(let c=0;c<N-1;c++){const kk='h-'+n+'-'+c; if(signs[kk])rs.push(kk);} }
+        else { for(let r=0;r<N-1;r++){const kk='v-'+r+'-'+n; if(signs[kk])rs.push(kk);} }
+        return mk(L.idxs[k],v,2,reason,rs,'Only one way to fill this '+lineName(type)+' fits every rule, which fixes this tile.');
+      }
+    }
+  }
+  return null;
+}
+// Single sweep of every line: detects a contradiction (a line with no legal filling)
+// and, failing that, returns an L2 deduction (a cell fixed by its own row/column).
+function lineScan(g,signs){
+  for(const L of LINES){
+    const vals=valsOf(g,L), rels=relsOf(signs,L);
+    const comps=enumLine(vals,rels);
+    if(comps.length===0) return {contradiction:true};
+    for(let k=0;k<N;k++){
+      if(vals[k]!==-1) continue;
+      let v0=false,v1=false;
+      for(let ci=0;ci<comps.length;ci++){ if(comps[ci][k]===0)v0=true; else v1=true; if(v0&&v1)break; }
+      if(v0!==v1){
+        const v=v0?0:1, idxs=L.idxs;
+        const reason=idxs.filter((_,q)=>vals[q]!==-1);
+        const rs=L.relKeys.filter(kk=>signs[kk]);
+        return {step:mk(idxs[k],v,2,reason,rs,'Only one way to fill this '+lineName(L.type)+' fits every rule, which fixes this tile.')};
+      }
+    }
+  }
+  return {};
+}
+/* A "what-if": assume a value, propagate with all techniques below this depth; a
+   contradiction proves the opposite. depth 1 => level 3 (hard); depth 2 => level 4 (extreme). */
+function hyp(g,signs,depth){
+  const propRung = depth===1 ? 2 : 3;
+  for(let i=0;i<N*N;i++){
+    if(g[i]!==-1) continue;
+    for(let v=0;v<2;v++){
+      if(!valid(g,i,v,signs)) continue;
+      const t=g.slice(); t[i]=v;
+      if(!runTo(t,signs,propRung).ok){
+        const other=1-v;
+        return mk(i,other,depth===1?3:4,[i],[],
+          'Placing '+sym(v)+' here runs into a contradiction'+(depth===2?' a few moves later':'')+', so it must be '+sym(other)+'.');
+      }
+    }
+  }
+  return null;
+}
+function runTo(g,signs,rung){
+  g=g.slice(); let guard=0, hyps=0, l2s=0;
+  while(true){
+    if(++guard>400) return {g,ok:false,solved:false,hyps,l2s};
+    if(g.indexOf(-1)===-1) return {g,ok:true,solved:true,hyps,l2s};
+    const s1=L1(g,signs); if(s1){ g[s1.cell]=s1.val; continue; }
+    if(rung>=2){ const ls=lineScan(g,signs); if(ls.contradiction) return {g,ok:false,solved:false,hyps,l2s}; if(ls.step){ l2s++; g[ls.step.cell]=ls.step.val; continue; } }
+    if(rung>=3){ const h=hyp(g,signs,1); if(h){ hyps++; g[h.cell]=h.val; continue; } }
+    return {g,ok:true,solved:false,hyps,l2s};
+  }
+}
+function findStep(g,signs){
+  const s1=L1(g,signs); if(s1) return s1;
+  const ls=lineScan(g,signs); if(!ls.contradiction && ls.step) return ls.step;
+  return hyp(g,signs,1);
+}
+function solvableAt(given,signs,rung){ return runTo(given.slice(),signs,rung).solved; }
+/* Deduction-work score: how much reasoning beyond simple scanning the solve needs.
+   Each whole-line enumeration (L2) counts 1; each contradiction/what-if (hyp) counts 4.
+   Returns null if the puzzle is NOT uniquely solvable by logic (so it's rejected). */
+function scoreOf(given,signs){
+  const r=runTo(given,signs,3);
+  if(!r.solved) return null;
+  return r.l2s + 4*r.hyps;
+}
+
+/* ============================ generator (targets a deduction-work band) ============================
+   Difficulty is driven by the score band (how much reasoning is required), NOT by the
+   number of empty squares — given counts stay close (4–6) across tiers. We generate many
+   candidates and keep one whose score lands in the tier's band, which is what makes every
+   puzzle within a tier feel consistent. */
+const TIER={
+  easy:   {gc:6, sp:0.50, lo:0,  hi:0,        tries:500,  samples:2, budget:600},
+  medium: {gc:5, sp:0.30, lo:1,  hi:3,        tries:900,  samples:2, budget:800},
+  hard:   {gc:4, sp:0.22, lo:4,  hi:7,        tries:1600, samples:3, budget:1400},
+  extreme:{gc:4, sp:0.17, lo:8,  hi:Infinity, tries:3000, samples:4, budget:2600}
+};
+function pickGivens(sol,count){
+  const g=new Array(N*N).fill(-1);
+  const order=shuffle([...Array(N*N).keys()]);
+  for(let k=0;k<count;k++) g[order[k]]=sol[order[k]];
+  return g;
+}
+function pickSigns(sol,prob){
+  const s={};
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const i=idx(r,c);
+    if(c<N-1 && Math.random()<prob) s['h-'+r+'-'+c]= sol[i]===sol[i+1]?'=':'x';
+    if(r<N-1 && Math.random()<prob) s['v-'+r+'-'+c]= sol[i]===sol[i+N]?'=':'x';
+  }
+  return s;
+}
+function buildPuzzle(difficulty){
+  const cfg=TIER[difficulty];
+  let best=null, bestDist=Infinity, a=0;
+  const t0=performance.now();
+  while(a<cfg.tries){
+    const sol=generateSolution();                    // reuse one solution for a few samples
+    for(let s=0;s<cfg.samples && a<cfg.tries;s++,a++){
+      const given=pickGivens(sol,cfg.gc);
+      const signs=pickSigns(sol,cfg.sp);
+      const score=scoreOf(given,signs);
+      if(score===null) continue;                     // not uniquely solvable -> skip
+      if(score>=cfg.lo && score<=cfg.hi) return {solution:sol,given,signs,score};
+      const dist = score<cfg.lo ? cfg.lo-score : score-cfg.hi;   // keep nearest-to-band fallback
+      if(dist<bestDist){ bestDist=dist; best={solution:sol,given,signs,score}; }
+    }
+    if(performance.now()-t0>cfg.budget) break;        // wall-clock safety
+  }
+  if(best) return best;
+  const sol=generateSolution();
+  return {solution:sol, given:sol.slice(), signs:{}, score:0};
+}
+
+/* ============================ UI / state ============================ */
+const boardEl=document.getElementById('board');
+const overlay=document.getElementById('overlay');
+const genEl=document.getElementById('gen');
+const msgEl=document.getElementById('msg');
+let puzzle,state,history,difficulty='medium',startTime,timer,solved=false;
+let hintStep=null;
+
+function fmt(s){ const m=(s/60)|0; return m+':'+String(s%60).padStart(2,'0'); }
+function startTimer(){ startTime=Date.now(); clearInterval(timer);
+  timer=setInterval(()=>{document.getElementById('time').textContent=fmt(((Date.now()-startTime)/1000)|0);},250); }
+function loadBest(){ const b=localStorage.getItem('tango-m-best-'+difficulty);
+  document.getElementById('best').textContent=b?fmt(+b):'—'; }
+
+function setupGrid(){
+  const cols=Array.from({length:N*2-1},(_,k)=> k%2===0?'var(--cell)':'var(--gap)').join(' ');
+  boardEl.style.gridTemplateColumns=cols;
+  boardEl.style.gridTemplateRows=cols;
+}
+function fitBoard(){
+  const gap=4;
+  const maxW=Math.min(window.innerWidth-20, 520);
+  const maxH=window.innerHeight-320;               // reserve header + controls + msg
+  let cell=Math.floor(Math.min(maxW, Math.max(maxH,240))/N)-gap;
+  cell=Math.max(42,Math.min(cell,86));
+  document.documentElement.style.setProperty('--cell',cell+'px');
+}
+
+function newGame(){
+  solved=false; hintStep=null;
+  overlay.classList.remove('show');
+  genEl.classList.add('show');
+  setTimeout(()=>{
+    puzzle=buildPuzzle(difficulty);
+    state=puzzle.given.slice();
+    history=[];
+    genEl.classList.remove('show');
+    setMsg('Tap a tile: empty → ☀ → 🌙 → empty','');
+    render(); startTimer(); loadBest();
+  },30);
+}
+
+function setMsg(t,cls){ msgEl.textContent=t; msgEl.className='msg'+(cls?' '+cls:''); }
+function tileContent(v){ return v===1?SUN : v===0?MOON : ''; }
+
+function render(){
+  boardEl.innerHTML='';
+  const {badCells,badSigns}=solved?{badCells:new Set(),badSigns:new Set()}:getErrors();
+
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const i=idx(r,c);
+    const t=document.createElement('div');
+    let cls='tile'+(state[i]===-1?' empty':'')+(puzzle.given[i]!==-1?' given':'');
+    if(badCells.has(i)) cls+=' bad';
+    if(hintStep){
+      if(hintStep.cell===i) cls+=' hint-target';
+      else if(hintStep.reasonCells.has(i)) cls+=' hint-reason';
+    }
+    t.className=cls;
+    t.style.gridColumn=(2*c+1); t.style.gridRow=(2*r+1);
+    if(hintStep && hintStep.cell===i && state[i]===-1){
+      t.innerHTML='<span class="ghost">'+tileContent(hintStep.val)+'</span>';
+    } else {
+      t.innerHTML=tileContent(state[i]);
+    }
+    if(puzzle.given[i]===-1){
+      t.addEventListener('click',()=>cycle(i));
+    }
+    t.dataset.i=i;
+    boardEl.appendChild(t);
+  }
+  for(const key in puzzle.signs){
+    const p=key.split('-'), type=p[0], r=+p[1], c=+p[2];
+    const s=document.createElement('div');
+    let cls='sign'+(badSigns.has(key)?' bad':'');
+    if(hintStep && hintStep.reasonSigns.has(key)) cls+=' hint-sign';
+    s.className=cls;
+    if(type==='h'){ s.style.gridColumn=(2*c+2); s.style.gridRow=(2*r+1); }
+    else { s.style.gridColumn=(2*c+1); s.style.gridRow=(2*r+2); }
+    s.innerHTML='<span class="b">'+(puzzle.signs[key]==='='?'=':'×')+'</span>';
+    boardEl.appendChild(s);
+  }
+}
+
+function getErrors(){
+  const badCells=new Set(),badSigns=new Set();
+  for(let r=0;r<N;r++){
+    let s=0,m=0;
+    for(let c=0;c<N;c++){const v=state[idx(r,c)]; if(v===1)s++;else if(v===0)m++;}
+    if(s>3||m>3) for(let c=0;c<N;c++) badCells.add(idx(r,c));
+    for(let c=0;c<=N-3;c++){const a=state[idx(r,c)],b=state[idx(r,c+1)],d=state[idx(r,c+2)];
+      if(a!==-1&&a===b&&b===d){badCells.add(idx(r,c));badCells.add(idx(r,c+1));badCells.add(idx(r,c+2));}}
+  }
+  for(let c=0;c<N;c++){
+    let s=0,m=0;
+    for(let r=0;r<N;r++){const v=state[idx(r,c)]; if(v===1)s++;else if(v===0)m++;}
+    if(s>3||m>3) for(let r=0;r<N;r++) badCells.add(idx(r,c));
+    for(let r=0;r<=N-3;r++){const a=state[idx(r,c)],b=state[idx(r+1,c)],d=state[idx(r+2,c)];
+      if(a!==-1&&a===b&&b===d){badCells.add(idx(r,c));badCells.add(idx(r+1,c));badCells.add(idx(r+2,c));}}
+  }
+  for(const key in puzzle.signs){
+    const p=key.split('-'),type=p[0],r=+p[1],c=+p[2];
+    const a=idx(r,c), b=type==='h'?idx(r,c+1):idx(r+1,c);
+    if(state[a]===-1||state[b]===-1) continue;
+    const same=state[a]===state[b];
+    if((puzzle.signs[key]==='='&&!same)||(puzzle.signs[key]==='x'&&same)){ badSigns.add(key); badCells.add(a); badCells.add(b); }
+  }
+  return {badCells,badSigns};
+}
+
+function cycle(i){
+  if(solved) return;
+  if(hintStep){ hintStep=null; setMsg('Tap a tile: empty → ☀ → 🌙 → empty',''); }   // hint clears on next move
+  const order=[-1,1,0];
+  history.push({i,prev:state[i]});
+  state[i]=order[(order.indexOf(state[i])+1)%3];
+  render(); checkWin();
+}
+
+function checkWin(){
+  if(state.indexOf(-1)!==-1) return;
+  const {badCells,badSigns}=getErrors();
+  if(badCells.size===0&&badSigns.size===0){
+    solved=true; clearInterval(timer);
+    const secs=((Date.now()-startTime)/1000)|0, key='tango-m-best-'+difficulty, prev=localStorage.getItem(key);
+    let msg;
+    if(prev===null||secs<+prev){ localStorage.setItem(key,secs); msg='🏆 New best time!'; }
+    else msg='Best: '+fmt(+prev);
+    document.getElementById('wd').textContent=difficulty[0].toUpperCase()+difficulty.slice(1);
+    document.getElementById('wt').textContent=fmt(secs);
+    document.getElementById('wb').textContent=msg;
+    loadBest(); render();
+    setTimeout(()=>overlay.classList.add('show'),200);
+  }
+}
+
+function hint(){
+  if(solved) return;
+  hintStep=null;
+  const wrong=[];
+  for(let i=0;i<N*N;i++) if(state[i]!==-1 && state[i]!==puzzle.solution[i]) wrong.push(i);
+  if(wrong.length){
+    hintStep={cell:wrong[0],val:puzzle.solution[wrong[0]],reasonCells:new Set(wrong),reasonSigns:new Set(),text:''};
+    setMsg('A placed tile doesn’t match the unique solution — the highlighted tile is wrong.','err');
+    render(); return;
+  }
+  const step=findStep(state.slice(),puzzle.signs);
+  if(!step){ setMsg('No forced move found from the current tiles.',''); return; }
+  hintStep=step;
+  setMsg(step.text,'hi');
+  render();
+}
+
+/* ============================ wiring ============================ */
+document.getElementById('new').addEventListener('click',newGame);
+document.getElementById('again').addEventListener('click',newGame);
+document.getElementById('hint').addEventListener('click',hint);
+document.getElementById('clear').addEventListener('click',()=>{
+  if(solved) return; hintStep=null; state=puzzle.given.slice(); history=[];
+  setMsg('Board cleared.',''); render();
+});
+document.getElementById('undo').addEventListener('click',()=>{
+  if(solved||!history.length) return; hintStep=null;
+  const last=history.pop(); state[last.i]=last.prev; render();
+});
+document.getElementById('diff').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  [...e.currentTarget.children].forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); difficulty=b.dataset.d; newGame();
+});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('resize',()=>{fitBoard();});
+window.addEventListener('orientationchange',()=>setTimeout(fitBoard,200));
+
+setupGrid();
+fitBoard();
+newGame();
+</script>
+</body>
+</html>
